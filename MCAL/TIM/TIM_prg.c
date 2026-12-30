@@ -19,6 +19,7 @@
 //#include <stddef.h>
 #include "../../LIB/STD_TYPES.h"
 #include "../../LIB/BIT_MATH.h"
+#include "../RCC/RCC_int.h"
 /***************************< MCAL **********************************/
 #include "TIM_int.h"
 #include "TIM_prv.h"

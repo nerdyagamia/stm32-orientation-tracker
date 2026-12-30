@@ -48,7 +48,20 @@ The firmware does not drive a chip-select pin, so the display's CS must be held 
 
 ## Building
 
-This repository contains source code only, without startup code, a linker script or an IDE project. Add the four folders to a bare-metal STM32F4 project, for example in STM32CubeIDE. Link the math library (`-lm`), and use `APP/main.c` as the program's main file.
+The repository builds on its own with a Makefile. The startup code and linker script for the STM32F401xC are in `STARTUP/`. No HAL, CMSIS or STM32CubeIDE project is needed.
+
+You need `make`, the `arm-none-eabi-gcc` toolchain, and `STM32_Programmer_CLI` for flashing.
+
+| Command | VS Code | Result |
+|---|---|---|
+| `make` | Ctrl+Shift+B | Builds the `.elf`, `.hex` and `.bin` files in `build/` |
+| `make flash` | Run Task > Flash (ST-Link) | Builds, then flashes with an ST-Link |
+| `make flash-dfu` | Run Task > Flash (USB bootloader) | Builds, then flashes over USB with the board in bootloader mode |
+| `make clean` | Run Task > Clean | Deletes `build/` |
+
+Every `.c` file in `APP`, `HAL` and `MCAL` is compiled automatically, so new drivers need no build changes.
+
+For a different STM32F4 chip, change the memory sizes in `STARTUP/stm32f401xc.ld` and the interrupt table in `STARTUP/startup_stm32f401.c`.
 
 ## Known limitations
 

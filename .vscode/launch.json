@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug (ST-Link)",
+            "type": "stlinkgdbtarget",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build",
+            "preBuild": "",
+            "runEntry": "main",
+            "deviceName": "STM32F401CC",
+            "deviceCore": "Cortex-M4",
+            "gdb": "/opt/st/stm32cubeclt_1.22.0/GNU-tools-for-STM32/bin/arm-none-eabi-gdb",
+            "serverExe": "/opt/st/stm32cubeclt_1.22.0/STLink-gdb-server/bin/ST-LINK_gdbserver",
+            "serverCubeProgPath": "/opt/st/stm32cubeclt_1.22.0/STM32CubeProgrammer/bin",
+            "svdPath": "/opt/st/stm32cubeclt_1.22.0/STMicroelectronics_CMSIS_SVD/STM32F401.svd",
+            "imagesAndSymbols": [
+                { "imageFileName": "${workspaceFolder}/build/orientation-tracker.elf" }
+            ]
+        }
+    ]
+}
