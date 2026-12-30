@@ -48,27 +48,16 @@ void HQMC5883L_vReadData(QMC5883L_Data_t *A_xData)
 {
     u8 L_u8RecData[6];
 
-    /* 1. Set the register pointer to the start of the data (0x00) */
-    MI2C_vSendStart();
-    MI2C_vSendSlaveAddress(QMC5883L_ADDR, I2C_WRITE);
-    MI2C_vTransmitByte(QMC5883L_DATA_X_LSB);
-
-    /* 2. Generate Repeated Start to switch to Read Mode */
-    MI2C_vSendStart();
-    MI2C_vSendSlaveAddress(QMC5883L_ADDR, I2C_READ);
-
-    /* 3. Burst read the first 5 bytes, sending an ACK after each */
-    for(u8 i = 0; i < 5; i++)
+    if(!MI2C_u8ReadBurst(QMC5883L_ADDR, QMC5883L_DATA_X_LSB, L_u8RecData, 6))
     {
-        L_u8RecData[i] = MI2C_u8ReceiveByteWithAck();
+        A_xData->Mag_X = 0;
+        A_xData->Mag_Y = 0;
+        A_xData->Mag_Z = 0;
+        return;
     }
 
-    /* 4. Read the 6th byte and send a NACK to terminate, followed by STOP */
-    L_u8RecData[5] = MI2C_u8ReceiveByteWithNack();
-    MI2C_vSendStop();
-
     /*
-     * 5. Reconstruct the 16-bit signed values.
+     * Reconstruct the 16-bit signed values.
      * Note: QMC5883L sends LSB first, then MSB!
      */
     A_xData->Mag_X = (s16)((L_u8RecData[1] << 8) | L_u8RecData[0]);

@@ -46,4 +46,10 @@ u8 MI2C_u8ReceiveByteWithAck(void);
  */
 u8 MI2C_u8ReceiveByteWithNack(void);
 
+/*
+ * Performs a register burst read using STM32F4 RM0368 Method 2 timing.
+ * Returns 1 on success, 0 on timeout or NACK (after attempting bus recovery).
+ */
+u8 MI2C_u8ReadBurst(u8 A_u8SlaveAddress, u8 A_u8RegAddress, u8 *A_pu8Buf, u16 A_u16Len);
+
 #endif /* MCAL_I2C_I2C_INT_H_ */

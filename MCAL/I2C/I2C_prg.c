@@ -159,3 +159,144 @@ u8 MI2C_u8ReceiveByteWithNack(void)
 
     return (u8)(I2C_SELECTED_PERIPHERAL->DR);
 }
+
+u8 MI2C_u8ReadBurst(u8 A_u8SlaveAddress, u8 A_u8RegAddress, u8 *A_pu8Buf, u16 A_u16Len)
+{
+    u32 L_u32Timeout;
+    volatile u32 L_u32DummyRead;
+
+    if((A_pu8Buf == NULL) || (A_u16Len == 0))
+    {
+        return 0;
+    }
+
+    /* 1. Wait until bus is not busy */
+    L_u32Timeout = I2C_TIMEOUT;
+    while(GET_BIT(I2C_SELECTED_PERIPHERAL->SR2, I2C_SR2_BUSY))
+    {
+        if(--L_u32Timeout == 0) { goto err; }
+    }
+
+    /* 2. Enable ACK and generate START */
+    SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_ACK);
+    SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_START);
+
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_SB))
+    {
+        if(--L_u32Timeout == 0) { goto err; }
+    }
+
+    /* 3. Send slave address (WRITE) */
+    I2C_SELECTED_PERIPHERAL->DR = (u8)((A_u8SlaveAddress << 1) | I2C_WRITE);
+
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_ADDR))
+    {
+        if(GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_AF) || (--L_u32Timeout == 0))
+        {
+            goto err;
+        }
+    }
+    L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR1;
+    L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR2;
+    (void)L_u32DummyRead;
+
+    /* 4. Send register address */
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_TXE))
+    {
+        if(--L_u32Timeout == 0) { goto err; }
+    }
+    I2C_SELECTED_PERIPHERAL->DR = A_u8RegAddress;
+
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_BTF))
+    {
+        if(GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_AF) || (--L_u32Timeout == 0))
+        {
+            goto err;
+        }
+    }
+
+    /* 5. Repeated START */
+    SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_START);
+
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_SB))
+    {
+        if(--L_u32Timeout == 0) { goto err; }
+    }
+
+    /* 6. Send slave address (READ) */
+    I2C_SELECTED_PERIPHERAL->DR = (u8)((A_u8SlaveAddress << 1) | I2C_READ);
+
+    L_u32Timeout = I2C_TIMEOUT;
+    while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_ADDR))
+    {
+        if(GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_AF) || (--L_u32Timeout == 0))
+        {
+            goto err;
+        }
+    }
+
+    if(A_u16Len == 1)
+    {
+        /* 7. Single-byte read: clear ACK, clear ADDR, set STOP, then read DR */
+        CLR_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_ACK);
+        L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR1;
+        L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR2;
+        (void)L_u32DummyRead;
+        SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_STOP);
+
+        L_u32Timeout = I2C_TIMEOUT;
+        while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_RXNE))
+        {
+            if(--L_u32Timeout == 0) { goto err; }
+        }
+        A_pu8Buf[0] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
+    }
+    else
+    {
+        /* 8. Multi-byte read (RM0368 Method 2) */
+        SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_ACK);
+        L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR1;
+        L_u32DummyRead = I2C_SELECTED_PERIPHERAL->SR2;
+        (void)L_u32DummyRead;
+
+        for(u16 i = 0; i < (A_u16Len - 2); i++)
+        {
+            L_u32Timeout = I2C_TIMEOUT;
+            while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_RXNE))
+            {
+                if(--L_u32Timeout == 0) { goto err; }
+            }
+            A_pu8Buf[i] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
+        }
+
+        /* Wait until the last two bytes are received (clock stretched) */
+        L_u32Timeout = I2C_TIMEOUT;
+        while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_BTF))
+        {
+            if(--L_u32Timeout == 0) { goto err; }
+        }
+
+        CLR_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_ACK);
+        A_pu8Buf[A_u16Len - 2] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
+        SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_STOP);
+
+        L_u32Timeout = I2C_TIMEOUT;
+        while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_RXNE))
+        {
+            if(--L_u32Timeout == 0) { goto err; }
+        }
+        A_pu8Buf[A_u16Len - 1] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
+    }
+
+    return 1;
+
+err:
+    CLR_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_AF);
+    MI2C_vBusRecover();
+    return 0;
+}

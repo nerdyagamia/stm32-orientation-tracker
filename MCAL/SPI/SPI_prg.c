@@ -32,6 +32,10 @@ void MSPI_vInit(void)
 		CLR_BIT(SPI1->CR1,CPOL);
 		CLR_BIT(SPI1->CR1,CPHA);
 
+	// Baud rate prescaler: fPCLK/8 (3.125 MHz @ 25 MHz APB2)
+		SPI1->CR1 &= ~(0x7U << 3);
+		SPI1->CR1 |= (0x2U << 3);
+
 		//ENable spi
 		SET_BIT(SPI1->CR1, SPE);
 }

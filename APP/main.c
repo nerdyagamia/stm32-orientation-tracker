@@ -76,15 +76,15 @@ void FormatAngle(char* buffer, const char* name, float angle)
     int frac_part = (int)((abs_angle - int_part) * 100); // 2 decimal places
 
     /* Print using standard integer formatting */
-    sprintf(buffer, "%s %c%d.%02d deg", name, sign, int_part, frac_part);
+    sprintf(buffer, "%s %c%3d.%02d deg ", name, sign, int_part, frac_part);
 }
 
 int main(void)
 {
     System_vHardwareSetup();
 
-    MPU6050_Data_t  MPU_Data;
-    QMC5883L_Data_t QMC_Data;
+    MPU6050_Data_t  MPU_Data = {0};
+    QMC5883L_Data_t QMC_Data = {0};
 
     /* Buffers for text rendering */
     char str_roll[25];

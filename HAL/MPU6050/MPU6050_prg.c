@@ -34,26 +34,12 @@ void HMPU6050_vReadData(MPU6050_Data_t *A_xData)
 {
     u8 L_u8RecData[14];
 
-    /* 1. Set the register pointer to the start of the data (ACCEL_XOUT_H) */
-    MI2C_vSendStart();
-    MI2C_vSendSlaveAddress(MPU6050_ADDR, I2C_WRITE);
-    MI2C_vTransmitByte(MPU6050_ACCEL_XOUT_H);
-
-    /* 2. Generate Repeated Start to switch the bus to Read Mode */
-    MI2C_vSendStart();
-    MI2C_vSendSlaveAddress(MPU6050_ADDR, I2C_READ);
-
-    /* 3. Burst read the first 13 bytes, sending an ACK after each */
-    for(u8 i = 0; i < 13; i++)
+    if(!MI2C_u8ReadBurst(MPU6050_ADDR, MPU6050_ACCEL_XOUT_H, L_u8RecData, 14))
     {
-        L_u8RecData[i] = MI2C_u8ReceiveByteWithAck();
+        return;
     }
 
-    /* 4. Read the 14th byte (Gyro_Z_L) and send a NACK to terminate, followed by STOP */
-    L_u8RecData[13] = MI2C_u8ReceiveByteWithNack();
-    MI2C_vSendStop();
-
-    /* 5. Reconstruct the 16-bit signed values (High byte << 8 | Low byte) */
+    /* Reconstruct the 16-bit signed values (High byte << 8 | Low byte) */
     A_xData->Accel_X = (s16)((L_u8RecData[0] << 8) | L_u8RecData[1]);
     A_xData->Accel_Y = (s16)((L_u8RecData[2] << 8) | L_u8RecData[3]);
     A_xData->Accel_Z = (s16)((L_u8RecData[4] << 8) | L_u8RecData[5]);
