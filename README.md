@@ -15,7 +15,7 @@ HMC5883L ─┴─ I2C ─► STM32F401 ─► UART ─► ESP32 ─► USB ─�
                     └─► SPI + DMA ─► TFT
 ```
 
-> **Tried in simulation only.** Both programs ran together in KiwamiForge, a simulator, with a real micro-ROS agent and real ROS 2. Nothing has been tried on real boards yet. The simulated sensors have no noise, so they cannot say which sensor is better. See [Comparing the two sensors](#comparing-the-two-sensors).
+> **Tried in simulation only.** Both programs ran together in KiwamiForge, a simulator, with a real micro-ROS agent and real ROS 2. On a real Black Pill the program starts and keeps its 200 Hz, but without sensors, screen or ESP32 so far. The simulated sensors have no noise, so they cannot say which sensor is better. See [Comparing the two sensors](#comparing-the-two-sensors).
 
 ## Topics
 
