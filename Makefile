@@ -20,7 +20,7 @@ OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 LDFILE  := STARTUP/stm32f401xc.ld
 
 CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
-OPT     ?= -Og
+OPT     ?= -O2
 CFLAGS  := $(CPU) $(OPT) -g3 -std=gnu11 -Wall -ffunction-sections -fdata-sections
 LDFLAGS := $(CPU) -T$(LDFILE) -nostartfiles --specs=nano.specs --specs=nosys.specs \
            -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(TARGET).map -Wl,--no-warn-rwx-segments

@@ -12,6 +12,7 @@
 
 #include "UART_int.h"
 #include "UART_prv.h"
+#include "UART_cfg.h"
 
 
 u8* G_pu8TxBuffer = NULL;
@@ -23,7 +24,7 @@ void (*G_Fpt[3])(void)={NULL};
 // G_Fpt[0] -> USART1
 // G_Fpt[1] -> USART2
 // G_Fpt[2] -> USART6
-void MUSART_vInit(void)
+void MUSART_vInit(u32 A_u32Baud)
 {
 	// oversample by 16
 	CLR_BIT(USART1->CR1, 15);
@@ -34,8 +35,8 @@ void MUSART_vInit(void)
 	// no parity
 	CLR_BIT(USART1->CR1, 10);
 
-	// baudrate 9600
-	USART1->BRR = 162<<4 | 13;
+	// Oversampling by 16 makes BRR simply the clock for each bit
+	USART1->BRR = (USART1_CLOCK_HZ + A_u32Baud / 2U) / A_u32Baud;
 
 	// 1 stop bit
 	CLR_BIT(USART1->CR2, 12);
@@ -147,6 +148,11 @@ void MUSART_vWrite_USART1_DataRegister(u8 A_u8Data)
 u8   MUSART_u8Retreive_USART1_DataRegister(void)
 {
 	return USART1->DR;
+}
+
+u8 MUSART_u8Sending(void)
+{
+	return GET_BIT(USART1->CR1, 7);
 }
 
 void MUSART_vSendStringAsynch(u8* A_pu8String, u8 A_u8Length)

@@ -1,7 +1,9 @@
 #ifndef MCAL_USART_USART_INT_H_
 #define MCAL_USART_USART_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
-void MUSART_vInit(void);
+void MUSART_vInit(u32 A_u32Baud);
+u8   MUSART_u8Sending(void);				// whether MUSART_vSendStringAsynch is still at it
 void MUSART_vSendData(u8 A_u8Data);
 u8   MUSART_u8ReceiveData();
 
