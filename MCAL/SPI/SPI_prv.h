@@ -40,6 +40,8 @@ typedef struct
 #define CPOL			1
 #define CPHA			0
 #define TXE 			1
+#define BSY 			7
+#define TXDMAEN 		1
 #define RXNE 			0
 
 

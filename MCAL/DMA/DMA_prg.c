@@ -5,6 +5,11 @@
 
 static void (*G_Fptr[8])(void)={NULL};
 
+/* Where the five flags of a stream are, in LISR/LIFCR (streams 0 to 3) and HISR/HIFCR (4 to 7) */
+static const u8 SHIFT[4] = {0, 6, 16, 22};
+#define flags_clear(stream)     ((stream) < 4 ? &DMA2->LIFCR : &DMA2->HIFCR)
+#define flags(stream)           ((stream) < 4 ? DMA2->LISR : DMA2->HISR)
+
 void MDMA2_vInit(u8 A_u8StreamID)
 {
     /* Disable stream to allow configuration */
@@ -69,12 +74,8 @@ void MDMA2_vSetStreamCfg(
 
 void MDMA2_vEnableStream(u8 A_u8StreamID)
 {
-    /* Clear stream interrupt flags before starting */
-    if(A_u8StreamID == 0) {
-        DMA2->LIFCR |= (1U<<0) | (1U<<2) | (1U<<3) | (1U<<4) | (1U<<5);
-    } else if (A_u8StreamID == 7) {
-        DMA2->HIFCR |= (1U<<22) | (1U<<24) | (1U<<25) | (1U<<26) | (1U<<27);
-    }
+    /* Clear stream interrupt flags before starting: writing 1 clears, so no |= here */
+    *flags_clear(A_u8StreamID) = 0x3DUL << SHIFT[A_u8StreamID & 3];
     SET_BIT(DMA2->Str[A_u8StreamID].CR,0);
 }
 
@@ -83,16 +84,22 @@ void MDMA2_vCallBack(u8 A_u8StreamID, void(*A_xFptr)(void))
     G_Fptr[A_u8StreamID] = A_xFptr;
 }
 
+/* Whether all of the last block has been handed over, for use without an interrupt */
+u8 MDMA2_u8Done(u8 A_u8StreamID)
+{
+    return (flags(A_u8StreamID) >> (SHIFT[A_u8StreamID & 3] + 5)) & 1U;
+}
+
 /* Original Stream 0 Handler */
 void DMA2_Stream0_IRQHandler(void)
 {
     if(G_Fptr[0] != NULL) G_Fptr[0]();
-    DMA2->LIFCR |= (1U<<0) | (1U<<2) | (1U<<3) | (1U<<4) | (1U<<5);
+    DMA2->LIFCR = 0x3DUL;
 }
 
 /* Added Stream 7 Handler for USART1_TX */
 void DMA2_Stream7_IRQHandler(void)
 {
     if(G_Fptr[7] != NULL) G_Fptr[7]();
-    DMA2->HIFCR |= (1U<<22) | (1U<<24) | (1U<<25) | (1U<<26) | (1U<<27);
+    DMA2->HIFCR = 0x3DUL << 22;
 }

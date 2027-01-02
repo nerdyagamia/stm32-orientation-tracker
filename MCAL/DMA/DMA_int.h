@@ -1,5 +1,6 @@
 #ifndef MCAL_DMA_DMA_INT_H_
 #define MCAL_DMA_DMA_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 typedef enum{
     Byte=0b00,
@@ -37,6 +38,8 @@ void MDMA2_vSetStreamCfg(
 );
 
 void MDMA2_vEnableStream(u8 A_u8StreamID);
+
+u8 MDMA2_u8Done(u8 A_u8StreamID);
 
 void MDMA2_vCallBack(u8 A_u8StreamID, void(*A_xFptr)(void));
 
