@@ -7,6 +7,7 @@
 
 #ifndef HAL_S2P_S2P_INT_H_
 #define HAL_S2P_S2P_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 typedef struct{
 

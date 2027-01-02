@@ -1,5 +1,6 @@
 #ifndef MCAL_GPIO_GPIO_INT_H_
 #define MCAL_GPIO_GPIO_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 // ports
 #define	GPIO_PORTA	0

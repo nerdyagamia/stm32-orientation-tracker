@@ -6,6 +6,7 @@
  */
 #ifndef MCAL_EXTI_EXTI_INT_H_
 #define MCAL_EXTI_EXTI_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 void MEXTI_vInit(void);
 

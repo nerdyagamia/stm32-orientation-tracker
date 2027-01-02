@@ -1,5 +1,6 @@
 #ifndef MCAL_SYSTICK_SYSTICK_INT_H_
 #define MCAL_SYSTICK_SYSTICK_INT_H_
+#include "../../LIB/STD_TYPES.h"
 typedef struct{
 	u8 InterruptEnable;
 	u8 CLK_SRC;

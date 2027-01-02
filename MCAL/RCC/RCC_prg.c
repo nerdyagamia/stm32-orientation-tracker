@@ -5,6 +5,7 @@
 #include "RCC_int.h"
 #include "RCC_prv.h"
 #include "RCC_cfg.h"
+#include "../FLASH/FLASH_int.h"
 
 
 void MRCC_vInit(void)
@@ -40,6 +41,22 @@ void MRCC_vInit(void)
 
 
 #elif	RCC_SYS_CLK == PLL_CLK
+
+	CLR_BIT(RCC->CR,HSEBYP);
+	SET_BIT(RCC->CR,16);
+	while(!GET_BIT(RCC->CR, 17));
+
+	/* 25 MHz / 25 = 1 MHz, x 336, / 4 = 84 MHz; / 7 = 48 MHz for USB. Bit 22: from the crystal */
+	CLR_BIT(RCC->CR, 24);
+	while(GET_BIT(RCC->CR, 25));
+	RCC->PLLCFGR = 25U | (336U << 6) | (1U << 16) | (1U << 22) | (7U << 24);
+	SET_BIT(RCC->CR, 24);
+	while(!GET_BIT(RCC->CR, 25));
+
+	MFLASH_vSetFor84MHz();
+	RCC->CFGR = (RCC->CFGR & ~((0xFU << 4) | (7U << 10) | (7U << 13))) | (4U << 10);	/* APB1 / 2 */
+	RCC->CFGR = (RCC->CFGR & ~3U) | 2U;
+	while(((RCC->CFGR >> 2) & 3U) != 2U);
 
 #else
 #error "invalid option"

@@ -1,5 +1,6 @@
 #ifndef RCC_INT_H_
 #define RCC_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 //buses
 #define	RCC_AHB1	0

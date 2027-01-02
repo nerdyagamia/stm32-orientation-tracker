@@ -1,6 +1,7 @@
 
 #ifndef MCAL_NVIC_NVIC_INT_H_
 #define MCAL_NVIC_NVIC_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 /*
  *

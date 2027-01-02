@@ -1,5 +1,6 @@
 #ifndef MCAL_SYSCFG_SYSCFG_INT_H_
 #define MCAL_SYSCFG_SYSCFG_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 void MSYSCFG_vSetEXTIPort(u8 A_u8LineNo, u8 A_u8PortNo);
 

@@ -1,5 +1,6 @@
 #ifndef HAL_DAC_DAC_INT_H_
 #define HAL_DAC_DAC_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 void HDAC_vInit(GPIOx_PinConfig_t *A_xPins, u8 A_u8PinsNo);
 

@@ -1,5 +1,8 @@
 #ifndef MCAL_SYSTICK_SYSTICK_CFG_H_
 #define MCAL_SYSTICK_SYSTICK_CFG_H_
 
+/* With CLK_SRC_AHB_8: 84 MHz / 8. At 25 MHz it would be 3125. */
+#define SYSTICK_TICKS_PER_MS	10500.0
+
 
 #endif /* MCAL_SYSTICK_SYSTICK_CFG_H_ */

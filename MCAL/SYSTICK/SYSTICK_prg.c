@@ -54,11 +54,7 @@ u32 MSYSTICK_u32GetRemainingTime_SingleShot(void)
 
 void MSYSTICK_vSetDelay_ms(f64 A_f64Delay_ms)
 {
-// 25M AHB/8
-	//25M/8 3125000
-	//3125
-
-	u32 L_u32Ticks =(u32)( A_f64Delay_ms * 3125.0);
+	u32 L_u32Ticks =(u32)( A_f64Delay_ms * SYSTICK_TICKS_PER_MS);
 
 	SYSTICK->VAL=0;
 
@@ -72,11 +68,7 @@ void MSYSTICK_vSetDelay_ms(f64 A_f64Delay_ms)
 }
 void MSYSTICK_vSetDelay_us(f64 A_f64Delay_us)
 {
-// 25M AHB/8
-	//25M/8 3125000
-	//3125
-
-	u32 L_u32Ticks =(u32)( A_f64Delay_us * 3.125);
+	u32 L_u32Ticks =(u32)( A_f64Delay_us * (SYSTICK_TICKS_PER_MS / 1000.0));
 
 	SYSTICK->VAL=0;
 
@@ -93,7 +85,7 @@ void MSYSTICK_vSetIntervalSingle(u32 A_u32Delay_ms, void (*Fptr)(void))
 {
 	G_u8SingleFlag =1;
 
-	u32 L_u32Ticks =(u32)( A_u32Delay_ms * 3125.0);
+	u32 L_u32Ticks =(u32)( A_u32Delay_ms * SYSTICK_TICKS_PER_MS);
 
 	G_xFptr = Fptr;
 	SYSTICK->VAL=0;
@@ -109,7 +101,7 @@ void MSYSTICK_vSetIntervalMulti(u32 A_u32Delay_ms, void (*Fptr)(void))
 {
 	G_u8SingleFlag =0;
 
-	u32 L_u32Ticks =(u32)( A_u32Delay_ms * 3125.0);
+	u32 L_u32Ticks =(u32)( A_u32Delay_ms * SYSTICK_TICKS_PER_MS);
 
 	G_xFptr = Fptr;
 	SYSTICK->VAL=0;
@@ -126,7 +118,7 @@ void MSYSTICK_vSetIntervalMulti_us(u32 A_u32Delay_us, void (*Fptr)(void))
 {
     G_u8SingleFlag = 0;
 
-    u32 L_u32Ticks = (u32)(A_u32Delay_us * 3.125);
+    u32 L_u32Ticks = (u32)(A_u32Delay_us * (SYSTICK_TICKS_PER_MS / 1000.0));
 
     G_xFptr = Fptr;
     SYSTICK->VAL = 0;
