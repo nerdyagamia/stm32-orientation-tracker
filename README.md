@@ -25,6 +25,8 @@ HMC5883L ─┴─ I2C ─► STM32F401 ─► UART ─► ESP32 ─► USB ─�
 | `/mpu6050/rpy` | `geometry_msgs/Vector3Stamped`: x roll, y pitch, z yaw | 50 a second |
 | `/mpu6050/status` | `std_msgs/UInt8`, flags in `APP/LINK.h` | once a second |
 
+`rpy` is sent as sensor data (best effort), so your own subscriber needs `qos_profile_sensor_data` for it. The other topics work with the usual settings.
+
 Yaw is 0° at magnetic north and grows anticlockwise, from -180° to 180°, as ROS has it. The compass is a module of its own, so the calibration also finds out which way round it is mounted (24 possible ways). The MPU-6050 decides what is ahead: **X on its board is ahead, Y is left, Z is up**.
 
 ## Wiring

@@ -42,6 +42,7 @@ rcl_publisher_t rollTopic, pitchTopic, yawTopic, rpyTopic, statusTopic;
 geometry_msgs__msg__Vector3Stamped rpy;
 char frameName[] = "imu_link";
 bool connected = false;
+int failed = 0;                       // messages one after another that the agent did not take
 
 // ---- from the STM32
 uint16_t crcOf(const uint8_t *bytes, size_t count) {      // CRC-16/CCITT-FALSE
@@ -73,10 +74,9 @@ bool readAngles() {
       fresh = true;
     } else {                          // the two marks were in the middle of another one: look for the next
       size_t at = 1;
-      while (at < FRAME && frame[at] != 0xA5) at++;
+      while (at < FRAME && !(frame[at] == 0xA5 && (at + 1 == FRAME || frame[at + 1] == 0x5A))) at++;
       memmove(frame, frame + at, FRAME - at);
       have = FRAME - at;
-      if (have >= 2 && frame[1] != 0x5A) have = 0;
     }
   }
   return fresh;
@@ -84,7 +84,9 @@ bool readAngles() {
 
 // ---- to ROS
 bool addTopic(rcl_publisher_t *topic, const rosidl_message_type_support_t *kind, const char *name) {
-  return rclc_publisher_init_default(topic, &node, kind, name) == RCL_RET_OK;
+  if (rclc_publisher_init_default(topic, &node, kind, name) != RCL_RET_OK) return false;
+  // An agent that is gone must not hold up the loop: 20 ms instead of a second
+  return rmw_uros_set_publisher_session_timeout(rcl_publisher_get_rmw_handle(topic), 20) == RMW_RET_OK;
 }
 
 bool connect() {
@@ -93,7 +95,7 @@ bool connect() {
   if (rclc_node_init_default(&node, "orientation", SENSOR, &support) != RCL_RET_OK) return false;
   const rosidl_message_type_support_t *number = ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Float32);
   bool good = addTopic(&rollTopic, number, "roll") && addTopic(&pitchTopic, number, "pitch") && addTopic(&yawTopic, number, "yaw")
-              && addTopic(&rpyTopic, ROSIDL_GET_MSG_TYPE_SUPPORT(geometry_msgs, msg, Vector3Stamped), "rpy")
+              && rclc_publisher_init_best_effort(&rpyTopic, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(geometry_msgs, msg, Vector3Stamped), "rpy") == RCL_RET_OK
               && addTopic(&statusTopic, ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, UInt8), "status");
   if (good) rmw_uros_sync_session(200);                    // the computer's clock, for the time of each message
   return good;
@@ -107,9 +109,13 @@ void letGo() {
   rclc_support_fini(&support);
 }
 
+void send(rcl_publisher_t *topic, const void *message) {
+  failed = rcl_publish(topic, message, NULL) == RCL_RET_OK ? 0 : failed + 1;
+}
+
 void publishNumber(rcl_publisher_t *topic, float value) {
   std_msgs__msg__Float32 message = {value};
-  (void)!rcl_publish(topic, &message, NULL);
+  send(topic, &message);
 }
 
 void publish() {
@@ -120,7 +126,7 @@ void publish() {
   rpy.vector.x = angles.roll;
   rpy.vector.y = angles.pitch;
   rpy.vector.z = angles.yaw;
-  (void)!rcl_publish(&rpyTopic, &rpy, NULL);
+  (void)!rcl_publish(&rpyTopic, &rpy, NULL);            // best effort: the next one comes in 20 ms anyway
   if (count % 5 == 0) {
     publishNumber(&rollTopic, angles.roll);
     publishNumber(&pitchTopic, angles.pitch);
@@ -128,13 +134,14 @@ void publish() {
   }
   if (count == 0) {
     std_msgs__msg__UInt8 message = {angles.flags};
-    (void)!rcl_publish(&statusTopic, &message, NULL);
+    send(&statusTopic, &message);
   }
   count = (count + 1) % 50;
 }
 
 void setup() {
   pinMode(LAMP, OUTPUT);
+  Serial2.setRxBufferSize(1024);
   Serial2.begin(115200, SERIAL_8N1, FROM_STM32, TO_STM32);
   set_microros_transports();
   geometry_msgs__msg__Vector3Stamped__init(&rpy);
@@ -153,15 +160,17 @@ void loop() {
     if (rmw_uros_ping_agent(100, 1) == RMW_RET_OK) {
       connected = connect();
       if (!connected) letGo();
-      unheard = 0;
+      unheard = failed = 0;
     }
   } else if (connected && now - asked > 2000) {            // is the agent still there?
     asked = now;
-    unheard = rmw_uros_ping_agent(50, 1) == RMW_RET_OK ? 0 : unheard + 1;
-    if (unheard >= 3) {
-      letGo();
-      connected = false;
-    }
+    // Not a ping: an agent that was started again answers that too, but does not know our topics any more.
+    // This also keeps our clock the same as the computer's.
+    unheard = rmw_uros_sync_session(50) == RMW_RET_OK ? 0 : unheard + 1;
+  }
+  if (connected && (unheard >= 3 || failed >= 25)) {
+    letGo();
+    connected = false;
   }
   if (connected && fresh) publish();
   digitalWrite(LAMP, silent ? now / 100 % 2 : connected ? HIGH : now / 500 % 2);
