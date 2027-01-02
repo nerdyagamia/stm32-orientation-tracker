@@ -25,7 +25,8 @@
 #define REST_TIME           1.5f        /* s it must last */
 #define TAU_REST            0.5f        /* s: average that a reading is compared with */
 #define TAU_BIAS            1.5f        /* s: how fast the drift is learnt at rest */
-#define BIAS_MOST           0.175f      /* rad/s (10 deg/s): more is turning, not drift */
+#define BIAS_MOST           0.36f       /* rad/s (20 deg/s, what the MPU-6050 may have): more is turning, not drift */
+#define ODD_TIME            5.0f        /* s: lying still, but with another drift than was learnt, until that is believed */
 #define DRIFT_GAIN          0.01f       /* 1/s2: drift about the vertical learnt from the compass */
 
 #define FIELD_STRENGTH      0.12f       /* part by which the strength may differ */
@@ -35,7 +36,8 @@
 static f32 G_f32Dt, G_f32Time, G_f32MagTime;
 static f32 G_f32Gyr[4], G_f32Tilt[4];           /* w, x, y, z */
 static f32 G_f32Heading, G_f32Bias[3], G_f32Rate;
-static f32 G_f32Gravity[3];
+static f32 G_f32Gravity[3], G_f32SinceMag, G_f32OddTime;
+static u8  G_u8DriftKnown;
 static f32 G_f32GyroMean[3], G_f32AccelMean[3], G_f32RestTime;
 static f32 G_f32Strength, G_f32Dip, G_f32NewStrength, G_f32NewDip, G_f32NewTime, G_f32Trusted, G_f32Wrong;
 static u8  G_u8MagUsed;
@@ -83,6 +85,8 @@ void FUSION_vInit(f32 A_f32RateHz)
     G_f32Time = G_f32MagTime = G_f32Heading = G_f32Rate = G_f32RestTime = 0.0f;
     for (u8 i = 0; i < 4; i++) G_f32Gyr[i] = G_f32Tilt[i] = (i == 0) ? 1.0f : 0.0f;
     for (u8 i = 0; i < 3; i++) G_f32Bias[i] = G_f32Gravity[i] = G_f32GyroMean[i] = G_f32AccelMean[i] = 0.0f;
+    G_f32SinceMag = G_f32OddTime = 0.0f;
+    G_u8DriftKnown = 0;
     FUSION_vForgetField();
 }
 
@@ -95,7 +99,7 @@ void FUSION_vForgetField(void)
 
 static void learn_drift(const f32 gyro[3], const f32 accel[3])
 {
-    u8 still = 1;
+    u8 still = 1, odd = 0;
     f32 k = share(G_f32Dt, TAU_REST, G_f32Time);
     for (u8 i = 0; i < 3; i++)
     {
@@ -105,11 +109,15 @@ static void learn_drift(const f32 gyro[3], const f32 accel[3])
         if (fabsf(accel[i] - G_f32AccelMean[i]) > REST_ACCEL) still = 0;
         if (fabsf(G_f32GyroMean[i]) > BIAS_MOST)              still = 0;
         /* Slow and even turning looks like drift: once the drift is known, it must be near that. */
-        if (G_f32Time > 10.0f && fabsf(G_f32GyroMean[i] - G_f32Bias[i]) > REST_GYRO) still = 0;
+        if (G_u8DriftKnown && fabsf(G_f32GyroMean[i] - G_f32Bias[i]) > REST_GYRO) odd = 1;
     }
+    /* ... unless it stays so: warmth has changed the drift, or the first one was wrong */
+    G_f32OddTime = (still && odd) ? G_f32OddTime + G_f32Dt : 0.0f;
+    if (odd && G_f32OddTime < ODD_TIME) still = 0;
     G_f32RestTime = still ? G_f32RestTime + G_f32Dt : 0.0f;
     if (G_f32RestTime < ((G_f32Time < 4.0f) ? 0.5f : REST_TIME)) return;
 
+    if (G_f32RestTime > 3.0f * TAU_BIAS) G_u8DriftKnown = 1;
     k = (G_f32Time < 4.0f) ? 0.05f : G_f32Dt / TAU_BIAS;
     for (u8 i = 0; i < 3; i++) G_f32Bias[i] += k * (G_f32GyroMean[i] - G_f32Bias[i]);
 }
@@ -155,9 +163,11 @@ void FUSION_vMotion(const f32 A_pf32Gyro[3], const f32 A_pf32Accel[3])
     multiply(G_f32Tilt, G_f32Gyr, level);
     rotate(level, w, up);
     G_f32Rate = up[2];
-    G_f32Time += G_f32Dt;
-    G_f32NewTime += G_f32Dt;
-    G_f32MagTime += G_f32Dt;
+    /* They only have to reach the times above. Without an end they would stop counting evenly after some hours. */
+    if (G_f32Time < 1000.0f) G_f32Time += G_f32Dt;
+    if (G_f32NewTime < 1000.0f) G_f32NewTime += G_f32Dt;
+    if (G_f32MagTime < 1000.0f) G_f32MagTime += G_f32Dt;
+    if (G_f32SinceMag < 1.0f) G_f32SinceMag += G_f32Dt;
 }
 
 static u8 near(f32 strength, f32 dip, f32 usual, f32 usual_dip)
@@ -167,11 +177,10 @@ static u8 near(f32 strength, f32 dip, f32 usual, f32 usual_dip)
 
 void FUSION_vMag(const f32 A_pf32Mag[3])
 {
-    static f32 L_f32Last;
     f32 level[4], m[3];
     f32 strength = length(A_pf32Mag);
-    f32 dt = G_f32Time - L_f32Last;             /* since the reading before */
-    L_f32Last = G_f32Time;
+    f32 dt = G_f32SinceMag;                     /* since the reading before */
+    G_f32SinceMag = 0.0f;
     if (dt <= 0.0f || dt > 0.5f) dt = G_f32Dt;
     if (strength < 1e-6f || G_f32Time < 0.3f) { G_u8MagUsed = 0; return; }
 

@@ -17,7 +17,8 @@
 #include "TFT_int.h"
 #include "TFT_font.h"
 
-static u16 G_u16Picture[TFT_HEIGHT][TFT_WIDTH];
+typedef u32 __attribute__((may_alias)) two_dots_t;
+static u16 __attribute__((aligned(4))) G_u16Picture[TFT_HEIGHT][TFT_WIDTH];
 static u32 G_u32Sent[TFT_HEIGHT];               /* a mark of each row as it is on the glass */
 
 GPIOx_PinConfig_t TFT_RST_PIN={
@@ -114,9 +115,10 @@ static void window(u8 first, u8 last)
 void HTFT_vShow(void)
 {
     s16 first = -1, last = 0;
+    while(HTFT_u8Busy());
     for(s16 y = 0; y < TFT_HEIGHT; y++)
     {
-        const u32 *dots = (const u32 *)(const void *)G_u16Picture[y];
+        const two_dots_t *dots = (const two_dots_t *)(const void *)G_u16Picture[y];
         u32 mark = 2166136261UL;
         for(u8 i = 0; i < TFT_WIDTH / 2; i++) mark = (mark ^ dots[i]) * 16777619UL;
         if(mark == G_u32Sent[y]) continue;

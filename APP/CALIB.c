@@ -21,7 +21,8 @@ void CALIB_vDefaults(CALIB_t *c)
 
 static u32 check(const CALIB_t *c)
 {
-    const u32 *w = (const u32 *)c;
+    typedef u32 __attribute__((may_alias)) word_t;
+    const word_t *w = (const word_t *)c;
     u32 sum = 0x1D0F1D0FUL;
     for (u32 i = 0; i < sizeof(CALIB_t) / 4 - 1; i++) sum = ((sum << 5) | (sum >> 27)) ^ w[i];
     return sum;
@@ -66,13 +67,23 @@ u8 CALIB_u8Add(const f32 a[3], const f32 m[3])
 static u8 ellipsoid(f32 (*v)[3], f32 offset[3], f32 scale[3], f32 *radius)
 {
     f64 A[6][7] = {{0}};
-    f32 unit = 0.0f;
-    for (u16 n = 0; n < G_u16Count; n++) unit += sqrtf(v[n][0]*v[n][0] + v[n][1]*v[n][1] + v[n][2]*v[n][2]);
-    unit /= G_u16Count;
+    f32 unit = 0.0f, middle[3];
+    /* From about its middle: iron stronger than the field puts zero outside the ball, where "= 1" has no answer */
+    for (u8 i = 0; i < 3; i++)
+    {
+        f32 low = v[0][i], high = v[0][i];
+        for (u16 n = 1; n < G_u16Count; n++)
+        {
+            if (v[n][i] < low) low = v[n][i];
+            if (v[n][i] > high) high = v[n][i];
+        }
+        middle[i] = 0.5f * (low + high);
+        if (0.5f * (high - low) > unit) unit = 0.5f * (high - low);
+    }
     if (unit <= 0.0f) return 0;
     for (u16 n = 0; n < G_u16Count; n++)
     {
-        f64 x = v[n][0] / unit, y = v[n][1] / unit, z = v[n][2] / unit;
+        f64 x = (v[n][0] - middle[0]) / unit, y = (v[n][1] - middle[1]) / unit, z = (v[n][2] - middle[2]) / unit;
         f64 row[7] = {x*x, y*y, z*z, x, y, z, 1.0};
         for (u8 i = 0; i < 6; i++)
             for (u8 j = 0; j < 7; j++) A[i][j] += row[i] * row[j];
@@ -100,7 +111,7 @@ static u8 ellipsoid(f32 (*v)[3], f32 offset[3], f32 scale[3], f32 *radius)
     f32 size[3], mean = 1.0f;
     for (u8 i = 0; i < 3; i++)
     {
-        offset[i] = (f32)(-p[i + 3] / (2.0 * p[i])) * unit;
+        offset[i] = (f32)(-p[i + 3] / (2.0 * p[i])) * unit + middle[i];
         size[i] = sqrtf((f32)(whole / p[i])) * unit;
         mean *= size[i];
     }

@@ -25,17 +25,17 @@ static void MI2C_vBusRecover(void)
     for(int i = 0; i < 9; i++)
     {
         MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN6, GPIO_LOW); // SCL Low
-        for(volatile int j = 0; j < 1000; j++);
+        for(volatile int j = 0; j < 100; j++);
         MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN6, GPIO_HIGH); // SCL High
-        for(volatile int j = 0; j < 1000; j++);
+        for(volatile int j = 0; j < 100; j++);
     }
 
     /* 4. Generate a manual I2C STOP condition */
     MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN6, GPIO_LOW);
     MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN7, GPIO_LOW);
-    for(volatile int j = 0; j < 1000; j++);
+    for(volatile int j = 0; j < 100; j++);
     MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN6, GPIO_HIGH);
-    for(volatile int j = 0; j < 1000; j++);
+    for(volatile int j = 0; j < 100; j++);
     MGPIO_vSetPinValue(GPIO_PORTB, GPIO_PIN7, GPIO_HIGH);
 
     /* 5. Return pins to Alternate Function (AF4 for I2C1) */
@@ -44,7 +44,7 @@ static void MI2C_vBusRecover(void)
 
     /* 6. Hardware reset the I2C silicon to clear BUSY flags */
     SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_SWRST);
-    for(volatile u32 i = 0; i < 1000; i++);
+    for(volatile u32 i = 0; i < 100; i++);
     CLR_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_SWRST);
 
     /* 7. Re-initialize the I2C registers */
@@ -57,7 +57,7 @@ void MI2C_vInit(void)
 
     /* 2. Force a Software Reset (Clears locked BUSY flag after pressing Reset button) */
     SET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_SWRST);
-    for(volatile u32 i = 0; i < 1000; i++); // Short delay
+    for(volatile u32 i = 0; i < 100; i++); // Short delay
     CLR_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_SWRST);
 
     /* 3. Set the APB1 clock frequency in CR2 */
@@ -275,6 +275,8 @@ u8 MI2C_u8ReadBurst(u8 A_u8SlaveAddress, u8 A_u8RegAddress, u8 *A_pu8Buf, u16 A_
         A_pu8Buf[0] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
         while(!GET_BIT(I2C_SELECTED_PERIPHERAL->SR1, I2C_SR1_RXNE) && --L_u32Timeout);
         A_pu8Buf[1] = (u8)(I2C_SELECTED_PERIPHERAL->DR);
+        L_u32Timeout = I2C_TIMEOUT;         /* CR1 must not be written while a STOP is on its way */
+        while(GET_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_STOP) && --L_u32Timeout);
         CLR_BIT(I2C_SELECTED_PERIPHERAL->CR1, I2C_CR1_POS);
     }
     else

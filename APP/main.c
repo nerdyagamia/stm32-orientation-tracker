@@ -34,8 +34,8 @@
 #define LINK_EVERY      4U
 #define HELD            (RATE)      /* ticks the button is held for a calibration */
 
-#define NO_INTERRUPTS() __asm volatile ("cpsid i")
-#define INTERRUPTS()    __asm volatile ("cpsie i")
+#define NO_INTERRUPTS() __asm volatile ("cpsid i" ::: "memory")
+#define INTERRUPTS()    __asm volatile ("cpsie i" ::: "memory")
 #define SLEEP()         __asm volatile ("wfi")
 
 static CALIB_t G_xCal;
@@ -50,22 +50,25 @@ static void on_tick(void)
     u32 tick = ++G_u32Ticks;
     u8 flags = G_u8Flags & LINK_CALIBRATED;
 
+    u8 compass = 0;
+
+    if (tick % MAG_EVERY == 0)
+    {
+        compass = HSENSORS_u8ReadCompass(mag);
+        if (compass) L_u8MagMisses = 0;
+        else if (L_u8MagMisses < 255) L_u8MagMisses++;
+    }
     if (HSENSORS_u8ReadMotion(gyro, accel))
     {
         f32 raw[3] = {accel[0], accel[1], accel[2]};
         L_u8Misses = 0;
         CALIB_vAccel(&G_xCal, accel);
         FUSION_vMotion(gyro, accel);
-        if (tick % MAG_EVERY == 0)
+        if (compass)
         {
-            if (HSENSORS_u8ReadCompass(mag))
-            {
-                L_u8MagMisses = 0;
-                if (G_u8Collecting) G_u8Percent = CALIB_u8Add(raw, mag);
-                CALIB_vMag(&G_xCal, mag);
-                FUSION_vMag(mag);
-            }
-            else if (L_u8MagMisses < 255) L_u8MagMisses++;
+            if (G_u8Collecting) G_u8Percent = CALIB_u8Add(raw, mag);
+            CALIB_vMag(&G_xCal, mag);
+            FUSION_vMag(mag);
         }
     }
     else if (L_u8Misses < 255) L_u8Misses++;

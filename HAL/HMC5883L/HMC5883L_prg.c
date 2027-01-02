@@ -31,7 +31,7 @@ HMC5883L_Chip_t HHMC5883L_xInit(void)
 
 u8 HHMC5883L_u8Read(f32 A_pf32Mag[3])
 {
-    u8 b[6];
+    u8 b[7];
     if (G_xChip == COMPASS_HMC5883L)
     {
         static const u8 ORDER[3] = {0, 2, 1};                       /* it sends X, Z, Y, the high byte first */
@@ -46,7 +46,9 @@ u8 HHMC5883L_u8Read(f32 A_pf32Mag[3])
     }
     if (G_xChip == COMPASS_QMC5883L)
     {
-        if (!MI2C_u8ReadBurst(QMC_ADDRESS, 0x00, b, 6)) return 0;   /* X, Y, Z, the low byte first */
+        if (!MI2C_u8ReadBurst(QMC_ADDRESS, 0x00, b, 7)) return 0;   /* X, Y, Z, the low byte first; the status */
+        if (b[6] & 0x02) return 0;                                  /* too strong for the range */
+        if (!(b[0] | b[1] | b[2] | b[3] | b[4] | b[5])) return 0;   /* it lost its supply for a moment and stands still */
         for (u8 i = 0; i < 3; i++) A_pf32Mag[i] = (s16)((b[2*i + 1] << 8) | b[2*i]) / QMC_PER_GAUSS;
         return 1;
     }

@@ -89,17 +89,23 @@ def main():
     e, _ = move(lib, lambda t: (0, 0, (t * 1.0) % 360), 120, rng, bias=(0, 0, 0))
     look("turning slowly and evenly, 1 deg/s, is not taken for drift", e[20 * RATE:, 2].max(), 6.0)
 
+    late = lambda t: still(4 + t) if t < 14 else still(18)
+    for drift in (3, 12):
+        e, _ = move(lib, late, 50, rng, bias=(drift, -drift / 2, drift))
+        look(f"moving from the start, then still, with a drift of {drift} deg/s: yaw", e[35 * RATE:, 2].max(), 1.0)
+        look("   and roll and pitch", e[35 * RATE:, :2].max(), 0.5)
+
     # Calibration: iron on the board, a compass module that is turned, an accelerometer that is a little off
     worst = worst_raw = 0.0
     import itertools
     turns = [np.array(m) for p in itertools.permutations(np.eye(3)) for m in itertools.product((1, -1), repeat=3)
              for m in [np.array(p) * np.array(m)[:, None]] if np.linalg.det(m) > 0]
     size = 4 * 3 + 12 * 4 + 24 * ctypes.sizeof(ctypes.c_ulong)
-    for turned in turns:
+    for turned, iron in [(t, (.21, -.12, .3)) for t in turns] + [(turns[0], i) for i in ((.44, 0, 0), (.7, -.3, .5), (-1.5, .2, .1))]:
         cal = ctypes.create_string_buffer(size)
         lib.CALIB_vDefaults(cal)
         lib.CALIB_vBegin()
-        iron, squeeze = np.array([.21, -.12, .3]), np.array([1.08, .95, 1.02])
+        iron, squeeze = np.array(iron), np.array([1.08, .95, 1.02])
         a_off, a_scale = np.array([.04, -.03, .06]), np.array([1.01, .99, 1.02])
         sense = lambda R: ((R.T @ np.array([0, 0, 1.])) * a_scale + a_off + rng.normal(0, .004, 3),
                            (turned.T @ (R.T @ FIELD)) * squeeze + iron + rng.normal(0, .004, 3))
@@ -110,7 +116,7 @@ def main():
                 break
         said = lib.CALIB_xSolve(cal, 1)
         if said:
-            print("FAIL calibration said", said)
+            print("FAIL calibration said", said, "with iron of", iron, "gauss")
             bad += 1
             continue
         for y in range(0, 360, 30):
@@ -122,7 +128,7 @@ def main():
             level = R @ np.array(m)
             worst = max(worst, away(math.degrees(math.atan2(level[1], level[0])), 0))
             worst_raw = max(worst_raw, math.degrees(math.acos(min(1, (R @ np.array(a))[2] / np.linalg.norm(a)))))
-    look(f"calibrated compass, all {len(turns)} ways it can be mounted, heading", worst, 2.5)
+    look(f"calibrated compass, all {len(turns)} ways it can be mounted, and iron up to 5 times the field, heading", worst, 2.5)
     look("   calibrated accelerometer, tilt", worst_raw, 1.0)
     print(f"{bad} failed" if bad else "all good")
     sys.exit(bool(bad))
