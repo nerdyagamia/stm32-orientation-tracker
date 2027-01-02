@@ -168,15 +168,14 @@ static void calibrate(void)
 
 int main(void)
 {
-    u8 found, pictures = 0, each = 0;
-    u32 second = 0, pressed = 0;
+    u8 pictures = 0, each = 0;
+    u32 second = 0, pressed = 0, looked = 0;
     FUSION_Angles_t angles;
 
     hardware();
-    found = HSENSORS_u8Init();
+    HSENSORS_u8Init();                                      /* one that is missing is told on the screen */
     if (CALIB_u8Load(&G_xCal)) G_u8Flags = LINK_CALIBRATED;
     FUSION_vInit(RATE);
-    (void)found;                                            /* a sensor that is missing is told on the screen */
 
     TIM_voidInit(TIM_3);
     TIM_voidSetTimeBaseFrequency(TIM_3, RATE);
@@ -198,6 +197,16 @@ int main(void)
         HTFT_vShow();
         pictures++;
         if (now - second >= RATE) { each = pictures; pictures = 0; second = now; }
+
+        /* Not there, or it lost its supply for a moment: look for it again each second */
+        if (flags & LINK_MOTION_OK) looked = now;
+        else if (now - looked >= RATE)
+        {
+            TIM_voidDisableInterrupt(TIM_3);                /* the bus is ours meanwhile */
+            if (HSENSORS_u8Init() & SENSORS_MOTION) FUSION_vInit(RATE);
+            TIM_voidEnableInterrupt(TIM_3);
+            looked = now;
+        }
 
         if (MGPIO_u8GetPinValue(GPIO_PORTB, GPIO_PIN0) == GPIO_HIGH) pressed = now;
         else if (now - pressed >= HELD) { calibrate(); pressed = G_u32Ticks; }
