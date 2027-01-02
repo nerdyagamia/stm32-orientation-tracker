@@ -1,52 +1,45 @@
-#include "../../LIB/STD_TYPES.h"
-#include "../../LIB/BIT_MATH.h"
-
 #include "../../MCAL/I2C/I2C_int.h"
 #include "../../MCAL/SYSTICK/SYSTICK_int.h"
-
 #include "MPU6050_int.h"
 
-#define MPU6050_ADDR            0x68
-#define MPU6050_PWR_MGMT_1      0x6B
-#define MPU6050_ACCEL_XOUT_H    0x3B
+#define SMPLRT_DIV      0x19
+#define CONFIG          0x1A
+#define GYRO_CONFIG     0x1B
+#define ACCEL_CONFIG    0x1C
+#define ACCEL_XOUT_H    0x3B
+#define PWR_MGMT_1      0x6B
 
-void HMPU6050_vInit(void)
+#define PER_G           8192.0f
+#define RAD_PER_STEP    (0.0174532925f / 16.4f)
+
+static u8 G_u8Address;
+
+u8 HMPU6050_u8Init(void)
 {
-    /* 1. Wake up the MPU-6050 (Write 0x00 to PWR_MGMT_1) */
-    MI2C_vSendStart();
-    MI2C_vSendSlaveAddress(MPU6050_ADDR, I2C_WRITE);
-    MI2C_vTransmitByte(MPU6050_PWR_MGMT_1);
-    MI2C_vTransmitByte(0x00);
-    MI2C_vSendStop();
-
-    /* Give the sensor a few milliseconds to stabilize its PLL */
-    MSYSTICK_vSetDelay_ms(10);
-
-    /*
-     * Note: By default, the MPU6050 boots up with:
-     * Accel Range = +/- 2g
-     * Gyro Range = +/- 250 deg/sec
-     * These are perfectly fine for a standard Madgwick filter setup.
-     */
+    u8 good;
+    for (G_u8Address = 0x68; G_u8Address <= 0x69; G_u8Address++)        /* AD0 low or high */
+        if (MI2C_u8WriteRegister(G_u8Address, PWR_MGMT_1, 0x80)) break;
+    if (G_u8Address > 0x69) return 0;
+    MSYSTICK_vSetDelay_ms(100);                                         /* after its reset */
+    good  = MI2C_u8WriteRegister(G_u8Address, PWR_MGMT_1, 0x01);        /* awake, clock of the gyroscope */
+    MSYSTICK_vSetDelay_ms(30);
+    good &= MI2C_u8WriteRegister(G_u8Address, CONFIG, 0x03);            /* 44 Hz accelerometer, 42 Hz gyroscope */
+    good &= MI2C_u8WriteRegister(G_u8Address, SMPLRT_DIV, 4);           /* 1000 / (1 + 4) */
+    good &= MI2C_u8WriteRegister(G_u8Address, GYRO_CONFIG, 3U << 3);
+    good &= MI2C_u8WriteRegister(G_u8Address, ACCEL_CONFIG, 1U << 3);
+    MSYSTICK_vSetDelay_ms(50);
+    return good;
 }
 
-void HMPU6050_vReadData(MPU6050_Data_t *A_xData)
+u8 HMPU6050_u8Read(f32 A_pf32Gyro[3], f32 A_pf32Accel[3])
 {
-    u8 L_u8RecData[14];
-
-    if(!MI2C_u8ReadBurst(MPU6050_ADDR, MPU6050_ACCEL_XOUT_H, L_u8RecData, 14))
+    u8 b[14];
+    if (!MI2C_u8ReadBurst(G_u8Address, ACCEL_XOUT_H, b, 14)) return 0;
+    for (u8 i = 0; i < 3; i++)
     {
-        return;
+        A_pf32Accel[i] = (s16)((b[2*i] << 8) | b[2*i + 1]) / PER_G;
+        A_pf32Gyro[i]  = (s16)((b[2*i + 8] << 8) | b[2*i + 9]) * RAD_PER_STEP;      /* 6 and 7: temperature */
     }
-
-    /* Reconstruct the 16-bit signed values (High byte << 8 | Low byte) */
-    A_xData->Accel_X = (s16)((L_u8RecData[0] << 8) | L_u8RecData[1]);
-    A_xData->Accel_Y = (s16)((L_u8RecData[2] << 8) | L_u8RecData[3]);
-    A_xData->Accel_Z = (s16)((L_u8RecData[4] << 8) | L_u8RecData[5]);
-
-    /* Skip L_u8RecData[6] and [7] (Temperature Data) */
-
-    A_xData->Gyro_X  = (s16)((L_u8RecData[8] << 8) | L_u8RecData[9]);
-    A_xData->Gyro_Y  = (s16)((L_u8RecData[10] << 8) | L_u8RecData[11]);
-    A_xData->Gyro_Z  = (s16)((L_u8RecData[12] << 8) | L_u8RecData[13]);
+    /* Only zeros come from one that lost its supply for a moment and now sleeps: gravity is never nothing */
+    return A_pf32Accel[0] != 0.0f || A_pf32Accel[1] != 0.0f || A_pf32Accel[2] != 0.0f;
 }

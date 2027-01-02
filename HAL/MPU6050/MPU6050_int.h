@@ -1,19 +1,13 @@
 #ifndef HAL_MPU6050_MPU6050_INT_H_
 #define HAL_MPU6050_MPU6050_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
-typedef struct {
-    s16 Accel_X;
-    s16 Accel_Y;
-    s16 Accel_Z;
-    s16 Gyro_X;
-    s16 Gyro_Y;
-    s16 Gyro_Z;
-} MPU6050_Data_t;
+/* 200 readings a second, filtered at about 42 Hz, +-2000 deg/s and +-4 g.
+ * A quick turn of the hand is faster than 500 deg/s, and what is cut off is missing in yaw afterwards.
+ * Returns 0 where no sensor answers. */
+u8 HMPU6050_u8Init(void);
 
-/* Wake up the sensor and configure default ranges */
-void HMPU6050_vInit(void);
+/* Gyroscope in rad/s and accelerometer in g, on the axes printed on the module. Returns 0 if it failed. */
+u8 HMPU6050_u8Read(f32 A_pf32Gyro[3], f32 A_pf32Accel[3]);
 
-/* Reads all 6 axes of data into the provided struct */
-void HMPU6050_vReadData(MPU6050_Data_t *A_xData);
-
-#endif /* HAL_MPU6050_MPU6050_INT_H_ */
+#endif
