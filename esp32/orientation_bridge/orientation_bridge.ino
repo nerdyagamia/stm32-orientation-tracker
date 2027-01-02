@@ -54,11 +54,10 @@ uint16_t crcOf(const uint8_t *bytes, size_t count) {      // CRC-16/CCITT-FALSE
   return crc;
 }
 
-// Takes what has come. True when a whole and undamaged set of angles is there.
+// Takes what has come, up to the next whole and undamaged set of angles. True when there is one.
 bool readAngles() {
   static uint8_t frame[FRAME];
   static size_t have = 0;
-  bool fresh = false;
   while (Serial2.available()) {
     frame[have++] = Serial2.read();
     if (have == 1 && frame[0] != 0xA5) have = 0;
@@ -71,7 +70,7 @@ bool readAngles() {
       angles.pitch = (int16_t)(frame[10] | frame[11] << 8) / 100.0f;
       angles.yaw = (int16_t)(frame[12] | frame[13] << 8) / 100.0f;
       angles.came = max(1UL, millis());
-      fresh = true;
+      return true;
     } else {                          // the two marks were in the middle of another one: look for the next
       size_t at = 1;
       while (at < FRAME && !(frame[at] == 0xA5 && (at + 1 == FRAME || frame[at + 1] == 0x5A))) at++;
@@ -79,7 +78,7 @@ bool readAngles() {
       have = FRAME - at;
     }
   }
-  return fresh;
+  return false;
 }
 
 // ---- to ROS
@@ -151,7 +150,9 @@ void setup() {
 void loop() {
   static uint32_t asked = 0;
   static uint8_t unheard = 0;
-  bool fresh = readAngles();
+  while (readAngles()) {
+    if (connected) publish();         // each of them, also where two came at once
+  }
   uint32_t now = millis();
   bool silent = !angles.came || now - angles.came > 500;
 
@@ -172,6 +173,6 @@ void loop() {
     letGo();
     connected = false;
   }
-  if (connected && fresh) publish();
   digitalWrite(LAMP, silent ? now / 100 % 2 : connected ? HIGH : now / 500 % 2);
+  delay(1);                           // rest: a set of angles takes longer than this to come in
 }
