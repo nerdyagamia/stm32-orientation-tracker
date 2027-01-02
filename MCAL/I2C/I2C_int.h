@@ -1,5 +1,6 @@
 #ifndef MCAL_I2C_I2C_INT_H_
 #define MCAL_I2C_I2C_INT_H_
+#include "../../LIB/STD_TYPES.h"
 
 /* Read/Write Direction definitions */
 #define I2C_WRITE   0
@@ -47,8 +48,13 @@ u8 MI2C_u8ReceiveByteWithAck(void);
 u8 MI2C_u8ReceiveByteWithNack(void);
 
 /*
- * Performs a register burst read using STM32F4 RM0368 Method 2 timing.
- * Returns 1 on success, 0 on timeout or NACK (after attempting bus recovery).
+ * Writes one register. Returns 1 on success, 0 where nobody answers.
+ */
+u8 MI2C_u8WriteRegister(u8 A_u8SlaveAddress, u8 A_u8RegAddress, u8 A_u8Data);
+
+/*
+ * Reads registers one after another, as RM0368 18.3.3 wants it for 1, 2 and more bytes.
+ * Returns 1 on success, 0 where nobody answers or the bus is stuck (it is then freed).
  */
 u8 MI2C_u8ReadBurst(u8 A_u8SlaveAddress, u8 A_u8RegAddress, u8 *A_pu8Buf, u16 A_u16Len);
 
